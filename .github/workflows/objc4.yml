@@ -48,3 +48,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: suite-logs, path: logs }
+  leakdebug:
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: objc-root, path: objc-root }
+      - name: Where the 32-byte leak is allocated
+        run: sh test/leak-debug.sh objc-root
