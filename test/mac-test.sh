@@ -38,7 +38,14 @@ export CPATH=$T/hdr
 for who in apple ours; do
 	rm -rf $T/s $T/runtime; cp -R $R/upstream/objc4/test $T/s; cp -R $R/upstream/objc4/runtime $T/runtime	# test.h includes ../runtime/isa.h
 	arg=; [ $who = ours ] && arg="ROOT=$ROOT"
-	(cd $T/s && perl test.pl ARCH=x86_64 MEM=mrc,arc LANGUAGE=objective-c,objective-c++ PARALLELBUILDS=4 BUILDDIR=$T/b-$who $arg > $T/suite-$who.log 2>&1)
+	mv $T/s $T/s-$who
+	# test.pl has no time limit per test: one hung test would hang the run
+	printf '#!/bin/sh\nexec /usr/bin/perl -e '"'"'alarm 60; exec "/usr/bin/env", @ARGV'"'"' -- "$@"\n' > $T/limit.sh; chmod 755 $T/limit.sh
+	(cd $T/s-$who && perl -e 'alarm 2700; exec @ARGV' perl test.pl ARCH=x86_64 MEM=mrc,arc LANGUAGE=objective-c,objective-c++ PARALLELBUILDS=4 BUILDDIR=$T/b-$who RUNSCRIPT=$T/limit.sh $arg > $T/suite-$who.log 2>&1) &
+done
+wait
+for who in apple ours; do
+	grep -q '^note: [0-9]* configurations' $T/suite-$who.log || { echo "FAIL: suite $who did not finish"; tail -40 $T/suite-$who.log; [ -n "$LOGDIR" ] && cp $T/suite-*.log $LOGDIR/; exit 1; }
 	# one line "configuration test" per failure, and the counts
 	awk '/^note: ARCH=/ { cfg=""; for (i=2;i<=NF;i++) if ($i ~ /^(LANGUAGE|MEM)=/) cfg=cfg $i "," }
 	     /^note: [0-9]+ tests, failures: / && cfg != "" { sub(/^.*failures: /, ""); n=split($0, f, /, */); for (i=1;i<=n;i++) print cfg " " f[i]; cfg="" }' $T/suite-$who.log | sort > $T/fail-$who

@@ -31,7 +31,7 @@ jobs:
   macos:
     needs: build
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -40,7 +40,11 @@ jobs:
         run: |
           sw_vers
           mkdir -p logs
-          LOGDIR=$PWD/logs sh test/mac-test.sh objc-root suite
+          LOGDIR=$PWD/logs sh test/mac-test.sh objc-root
+      - uses: actions/upload-artifact@v4
+        with: { name: programs, path: logs }
+      - name: Apple's objc4 test suite, both libraries
+        run: LOGDIR=$PWD/logs sh test/mac-test.sh objc-root suite
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: suite-logs, path: logs }
