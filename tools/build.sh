@@ -23,7 +23,7 @@ NCPU=$(sysctl -n hw.ncpu 2>/dev/null || nproc)
 
 INC="-I$R/src/include -I$B/inc -I$S -I$S/Threading -I$W/libplatform/private -I$W/libplatform/include -I$W/libpthread/private -I$W/libmalloc/private -I$W/dyld/include -isystem $C/avail -isystem $C -isystem $L/libcxx/include -isystem $L/libcxxabi/include -isystem $RES -isystem $I -isystem $L/libunwind/include"
 # the flags of Apple's Xcode project (objc.xcodeproj, target objc)
-F="--target=x86_64-apple-macosx14.0 -nostdinc -nostdinc++ $INC -DNDEBUG=1 -DOS_OBJECT_USE_OBJC=0 -DXNU_PLATFORM_MacOSX -D_DONT_USE_CTYPE_INLINE_ -D_LIBCPP_DISABLE_AVAILABILITY -DDYLD_EXCLAVEKIT_UNAVAILABLE= -DDYLD_DRIVERKIT_UNAVAILABLE= -Os -fdollars-in-identifiers -fno-objc-convert-messages-to-runtime-calls -fno-stack-protector -fblocks"
+F="--target=x86_64-apple-macosx14.0 -nostdinc -nostdinc++ $INC -D__PEAR_OBJC_BUILD__=1 -DNDEBUG=1 -DOS_OBJECT_USE_OBJC=0 -DXNU_PLATFORM_MacOSX -D_DONT_USE_CTYPE_INLINE_ -D_LIBCPP_DISABLE_AVAILABILITY -DDYLD_EXCLAVEKIT_UNAVAILABLE= -DDYLD_DRIVERKIT_UNAVAILABLE= -Os -fdollars-in-identifiers -fno-objc-convert-messages-to-runtime-calls -fno-stack-protector -fblocks"
 CXXF="$F -std=gnu++20 -include $C/dyld_prelude.h -include pear_objc_prelude.h -fno-exceptions -fno-rtti -fno-threadsafe-statics -w"
 
 cat > $B/cc.sh <<CC1
@@ -47,7 +47,8 @@ tbd() {	# install-name syms-file out
 tbd /usr/lib/libSystem.B.dylib $R/src/link/libSystem.syms $B/libSystem.tbd
 tbd /usr/lib/libc++abi.dylib $R/src/link/libc++abi.syms $B/libc++abi.tbd
 tbd /usr/lib/libc++.1.dylib $R/src/link/libc++.syms $B/libc++.tbd
-V="-arch x86_64 -platform_version macos 14.0 14.0"
+# minos 10.9: ld64 warns for every program whose deployment target is older than the dylib's, which Apple's copy (a .tbd in the SDK) never does
+V="-arch x86_64 -platform_version macos 10.9 14.0"
 $LD $V -dylib -install_name /usr/lib/libobjc.A.dylib -current_version 228 -compatibility_version 1 -init_offsets -no_fixup_chains \
 	-exported_symbols_list $R/src/libobjc.exports -o $OUT/usr/lib/libobjc.A.dylib $B/*.o \
 	$B/libc++abi.tbd $B/libc++.tbd $B/libSystem.tbd || exit 1

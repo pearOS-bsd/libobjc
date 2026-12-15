@@ -48,13 +48,13 @@ for who in apple ours; do
 	grep -q '^note: [0-9]* configurations' $T/suite-$who.log || { echo "FAIL: suite $who did not finish"; tail -40 $T/suite-$who.log; [ -n "$LOGDIR" ] && cp $T/suite-*.log $LOGDIR/; exit 1; }
 	# one line "configuration test" per failure, and the counts
 	awk '/^note: ARCH=/ { cfg=""; for (i=2;i<=NF;i++) if ($i ~ /^(LANGUAGE|MEM)=/) cfg=cfg $i "," }
-	     /^note: [0-9]+ tests, failures: / && cfg != "" { sub(/^.*failures: /, ""); n=split($0, f, /, */); for (i=1;i<=n;i++) print cfg " " f[i]; cfg="" }' $T/suite-$who.log | sort > $T/fail-$who
+	     /^note: [0-9]+ tests, failures: / && cfg != "" { sub(/^.*failures: /, ""); n=split($0, f, /, */); for (i=1;i<=n;i++) print cfg " " f[i]; cfg="" }' $T/suite-$who.log | LC_ALL=C sort > $T/fail-$who
 	echo "suite $who: $(grep -c . $T/fail-$who) failures; $(grep '^note: [0-9]* configurations' $T/suite-$who.log); $(grep '^note: [0-9]* tests' $T/suite-$who.log | tail -1 | sed 's/, failures.*//; s/note: //')"
 done
 [ -n "$LOGDIR" ] && cp $T/suite-*.log $T/fail-* $LOGDIR/
 # the ours run really loaded our library
-exe=$(find $T/b-ours -name msgSend.exe | head -1)
+exe=$(find $T/b-ours -type f -name msgSend.exe | head -1)
 [ -n "$exe" ] && (cd $(dirname $exe) && DYLD_PRINT_LIBRARIES=1 DYLD_LIBRARY_PATH=$ROOT/usr/lib ./msgSend.exe 2>&1 | grep -q "$ROOT/usr/lib/libobjc.A.dylib") || { echo "FAIL: the suite did not load our library ($exe)"; exit 1; }
-worse=$(comm -13 $T/fail-apple $T/fail-ours)
+worse=$(LC_ALL=C comm -13 $T/fail-apple $T/fail-ours)
 [ -z "$worse" ] || { echo "FAIL: fails with our libobjc but not with Apple's:"; echo "$worse"; for n in $(echo "$worse" | awk '{print $2}' | sort -u | head -15); do grep -m1 -A25 "FAIL: /// test '$n'" $T/suite-ours.log | head -30; done; exit 1; }
 echo "suite: no test fails with our library that passes with Apple's"

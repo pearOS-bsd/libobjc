@@ -28,7 +28,9 @@
 #ifndef _OBJC_PROTOCOL_H_
 #define _OBJC_PROTOCOL_H_
 
-#if __has_feature(modules) || !__OBJC__
+// Modified for pearOS: clang 21 answers __has_feature(modules) with 1 in C++20 mode even without -fmodules, which left
+// class Protocol without its @interface (a root class, no retain/release).  Apple's build has the interface (superclass NSObject).
+#if (__has_feature(modules) && !defined(__PEAR_OBJC_BUILD__)) || !__OBJC__
 
 // typedef Protocol is here:
 #include <objc/runtime.h>
