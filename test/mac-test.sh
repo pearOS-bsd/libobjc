@@ -4,7 +4,7 @@
 #   sh test/mac-test.sh ROOT [suite]      ROOT holds usr/lib/libobjc.A.dylib (tools/build.sh)
 R=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$1" && pwd) || exit 1; T=${TMPDIR:-/tmp}/objc-test.$$; mkdir -p $T
 codesign -f -s - $ROOT/usr/lib/libobjc.A.dylib $ROOT/usr/lib/libobjc-trampolines.dylib || exit 1
-clang -arch x86_64 -fno-objc-arc -fobjc-weak -fobjc-exceptions -w -lobjc -o $T/diff $R/test/diff.m || exit 1
+clang -arch x86_64 -fno-objc-arc -fobjc-exceptions -w -lobjc -o $T/diff $R/test/diff.m || exit 1
 $T/diff > $T/apple.txt; echo "apple status $?"
 DYLD_PRINT_LIBRARIES=1 DYLD_LIBRARY_PATH=$ROOT/usr/lib $T/diff > $T/ours.txt 2>$T/dyld.txt; st=$?; echo "ours status $st"
 grep libobjc $T/dyld.txt

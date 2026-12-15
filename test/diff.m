@@ -12,6 +12,7 @@
 
 extern void *objc_autoreleasePoolPush(void);
 extern void objc_autoreleasePoolPop(void *);
+extern id objc_initWeak(id *, id);
 typedef void (*hook_t)(Class, Method, uint32_t, const SEL *, const IMP *, uint32_t);
 extern void _objc_setHook_methodSetImplementation(hook_t, hook_t *) __attribute__((weak_import));
 extern uint64_t objc_debug_methodSetImplementationCallCount __attribute__((weak_import));
@@ -59,7 +60,7 @@ int main(void) {
 	       ivar_getOffset(class_getInstanceVariable(K, "x")), objc_getClass("Made") == K);
 	object_dispose(k);
 	objc_setAssociatedObject(s, "key", [[Dies new] autorelease], OBJC_ASSOCIATION_RETAIN);
-	__weak id w = nil; objc_initWeak(&w, s);
+	id w = nil; objc_initWeak(&w, s);
 	id o = [Dies new]; [o retain]; printf("rc %lu\n", (unsigned long)[o retainCount]); [o release]; [o release];
 	printf("loads %d deallocs %d weak %d\n", loads, deallocs, objc_loadWeak(&w) == s);
 	[s release];
