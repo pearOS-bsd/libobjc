@@ -1,0 +1,46 @@
+name: libobjc as Mach-O
+# libobjc.A.dylib built from Apple's open source on FreeBSD, then tested on macOS against Apple's own libobjc
+on:
+  push:
+    paths: ['src/**', 'tools/**', 'test/**', '.github/workflows/objc4.yml']
+  pull_request:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: libobjc }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/dyld, path: dyld }
+      - name: Build on FreeBSD
+        uses: cross-platform-actions/action@v1.7.0
+        with:
+          operating_system: freebsd
+          version: '14.5'
+          memory: 6G
+          shell: sh
+          run: |
+            set -e
+            sudo pkg install -y git python3 perl5 llvm21 >/dev/null
+            sh libobjc/tools/build.sh "$PWD/dyld" /tmp/oss "$PWD/objc-root" > build.log 2>&1 || { tail -80 build.log; exit 1; }
+            tail -3 build.log
+      - uses: actions/upload-artifact@v4
+        with: { name: objc-root, path: objc-root }
+  macos:
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: objc-root, path: objc-root }
+      - name: Our libobjc against Apple's
+        run: |
+          sw_vers
+          mkdir -p logs
+          LOGDIR=$PWD/logs sh test/mac-test.sh objc-root suite
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: suite-logs, path: logs }
