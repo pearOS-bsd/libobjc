@@ -21,9 +21,11 @@ echo "diff.m: identical ($(wc -l < $T/o | tr -d ' ') lines)"; cat $T/o
 # The private headers the tests include are not in the SDK: both runs get the same ones (CPATH).
 H=$R/src/runtime; mkdir -p $T/hdr/objc $ROOT/usr/include/objc $ROOT/usr/local/include/objc
 for h in objc-abi.h objc-internal.h objc-gdb.h objc-auto.h maptable.h hashtable.h hashtable2.h NSObject-private.h NSObject-internal.h; do cp $H/$h $T/hdr/objc/; done
+# what Apple's internal SDK defines and the public one does not
+for h in $T/hdr/objc/*.h; do { printf '#ifndef __BRIDGEOS_UNAVAILABLE\n#define __BRIDGEOS_UNAVAILABLE\n#endif\n'; cat $h; } > $h.new && mv $h.new $h; done
 export CPATH=$T/hdr
 for who in apple ours; do
-	rm -rf $T/s; cp -R $R/upstream/objc4/test $T/s
+	rm -rf $T/s $T/runtime; cp -R $R/upstream/objc4/test $T/s; cp -R $R/upstream/objc4/runtime $T/runtime	# test.h includes ../runtime/isa.h
 	arg=; [ $who = ours ] && arg="ROOT=$ROOT"
 	(cd $T/s && perl test.pl ARCH=x86_64 MEM=mrc,arc LANGUAGE=objective-c,objective-c++ PARALLELBUILDS=4 BUILDDIR=$T/b-$who $arg > $T/suite-$who.log 2>&1)
 	# one line "configuration test" per failure, and the counts
