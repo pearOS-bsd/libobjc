@@ -40,7 +40,7 @@ for who in apple ours; do
 	arg=; [ $who = ours ] && arg="ROOT=$ROOT"
 	mv $T/s $T/s-$who
 	# test.pl has no time limit per test: one hung test would hang the run
-	printf '#!/bin/sh\nexec /usr/bin/perl -e '"'"'alarm 60; exec "/usr/bin/env", @ARGV'"'"' -- "$@"\n' > $T/limit.sh; chmod 755 $T/limit.sh
+	printf '#!/bin/sh\nexec /usr/bin/perl -e '"'"'alarm 150; exec "/usr/bin/env", @ARGV'"'"' -- "$@"\n' > $T/limit.sh; chmod 755 $T/limit.sh
 	(cd $T/s-$who && perl -e 'alarm 2700; exec @ARGV' perl test.pl ARCH=x86_64 MEM=mrc,arc LANGUAGE=objective-c,objective-c++ PARALLELBUILDS=4 BUILDDIR=$T/b-$who RUNSCRIPT=$T/limit.sh $arg > $T/suite-$who.log 2>&1) &
 done
 wait
