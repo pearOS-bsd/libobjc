@@ -104,7 +104,20 @@ static header_info * addHeader(const headerType *mhdr, const char *path,
         // Allocate a header_info entry.
         // Note we also allocate space for a single header_info_rw in the
         // rw_data[] inside header_info.
-        hi = (header_info *)calloc(sizeof(header_info) + sizeof(header_info_rw), 1);
+        // libobjc's own header_info (pearOS: this library is not in the shared
+        // cache, where Apple's copy has a preoptimized one) lives in our own
+        // data: a header_info is reachable from its predecessor only through
+        // header_info_rw's packed 'next' bits, which a conservative scan
+        // (leaks(1), the faultLeaks and methodCacheLeaks tests) cannot see, so
+        // a malloc'd one in the middle of the list is reported as a leak.
+        static uintptr_t ownHi[(sizeof(header_info) + sizeof(header_info_rw) + sizeof(uintptr_t) - 1) / sizeof(uintptr_t)];
+        static bool ownHiUsed;
+        if (mhdr == (const headerType *)libobjc_header && !ownHiUsed) {
+            ownHiUsed = true;
+            hi = (header_info *)ownHi;
+        } else {
+            hi = (header_info *)calloc(sizeof(header_info) + sizeof(header_info_rw), 1);
+        }
 
         // Set up the new header_info entry.
         hi->setmhdr(mhdr);
