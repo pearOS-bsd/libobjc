@@ -81,6 +81,22 @@ static void *pool_worker(void *arg) {
 	return NULL;
 }
 
+// getClass hook: Apple's runtime asks it for names it cannot find; it chains to the previous hook
+static objc_hook_getClass prevGetClass; static atomic_int hookCalls;
+static BOOL myGetClass(const char *name, Class *out) {
+	if (!strcmp(name, "HookMadeClass")) { atomic_fetch_add(&hookCalls, 1); *out = [Obj class]; return YES; }
+	return prevGetClass ? prevGetClass(name, out) : NO;
+}
+static atomic_int caught, finallyRan;
+static void thrower(int depth) { if (depth == 0) @throw [NSException exceptionWithName:@"Deep" reason:@"r" userInfo:nil]; thrower(depth - 1); }
+static void *exc_worker(void *arg) {
+	for (int i = 0; i < 2000; i++) {
+		@try { @try { thrower(i % 17); } @finally { atomic_fetch_add(&finallyRan, 1); } }
+		@catch (NSException *e) { if ([[e name] isEqual:@"Deep"]) atomic_fetch_add(&caught, 1); }
+	}
+	return NULL;
+}
+
 int main(void) {
 	setvbuf(stdout, NULL, _IONBF, 0);
 	Dl_info di; dladdr((void *)class_getName, &di); P("loaded %s\n", di.dli_fname);
@@ -156,6 +172,27 @@ int main(void) {
 		Fwd *f = [Fwd new]; P("fwd: lazy %d\n", ((int (*)(id, SEL))objc_msgSend)(f, sel_registerName("lazy")));
 		P("fwd: unknown responds %d\n", [f respondsToSelector:sel_registerName("zzz")]);
 		@try { [f performSelector:sel_registerName("zzz")]; } @catch (NSException *e) { P("exception: %s\n", [[e name] UTF8String]); }
+	}
+	// image class names, runtime hooks, exceptions across threads
+	{
+		const char *img = class_getImageName([Obj class]); unsigned n = 0; const char **names = objc_copyClassNamesForImage(img, &n); int mine = 0;
+		for (unsigned i = 0; i < n; i++) if (!strcmp(names[i], "Obj") || !strcmp(names[i], "Fwd")) mine++;
+		free(names); P("image: classes in the executable %d, Obj is in it %d\n", n < 50, mine);
+		const char *fimg = class_getImageName([NSObject class]); names = objc_copyClassNamesForImage(fimg, &n);
+		int hasNS = 0; for (unsigned i = 0; i < n; i++) if (!strcmp(names[i], "NSObject")) hasNS = 1; free(names);
+		P("image: NSObject listed %d none for bogus %d\n", hasNS, objc_copyClassNamesForImage("/no/such/image", &n) == NULL && n == 0);
+		const char **imgs = objc_copyImageNames(&n); int foundObjc = 0; for (unsigned i = 0; i < n; i++) if (strstr(imgs[i], "libobjc")) foundObjc = 1; free(imgs);
+		P("image: libobjc in image list %d\n", foundObjc);
+		objc_setHook_getClass(myGetClass, &prevGetClass);
+		P("hook: lookup %d class %s calls %d\n", objc_getClass("HookMadeClass") != nil, class_getName(objc_getClass("HookMadeClass")), atomic_load(&hookCalls));
+		P("hook: unknown still nil %d\n", objc_getClass("NoSuchClassAnywhere") == nil);
+		P("hook: existing untouched %d\n", objc_getClass("NSObject") == [NSObject class]);
+		for (int i = 0; i < 6; i++) pthread_create(&th[i], NULL, exc_worker, NULL);
+		for (int i = 0; i < 6; i++) pthread_join(th[i], NULL);
+		P("exceptions: caught %d finally %d\n", atomic_load(&caught), atomic_load(&finallyRan));
+		@try { objc_exception_throw([NSException exceptionWithName:@"Direct" reason:nil userInfo:nil]); } @catch (id e) { P("exceptions: direct %s\n", [[e name] UTF8String]); }
+		@try { @throw @"a string"; } @catch (NSString *e) { P("exceptions: non-NSException %s\n", [e UTF8String]); }
+		@try { @try { @throw @"inner"; } @catch (id e) { @throw; } } @catch (id e) { P("exceptions: rethrow %s\n", [e UTF8String]); }
 	}
 	P("done\n");
 	return 0;
