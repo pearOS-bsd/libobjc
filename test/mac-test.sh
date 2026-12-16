@@ -10,23 +10,24 @@ DYLD_PRINT_LIBRARIES=1 DYLD_LIBRARY_PATH=$ROOT/usr/lib $T/diff > $T/ours.txt 2>$
 grep libobjc $T/dyld.txt
 head -1 $T/apple.txt; head -1 $T/ours.txt
 grep -q "^loaded $ROOT/usr/lib/libobjc.A.dylib" $T/ours.txt || { echo "FAIL: our library was not the one loaded"; cat $T/ours.txt; tail -20 $T/dyld.txt; exit 1; }
-sed 1d $T/apple.txt > $T/a; sed 1d $T/ours.txt > $T/o
+sed 1d $T/apple.txt > $T/a; sed 1d $T/ours.txt > $T/o; cp $T/a $T/diff.ref
 diff -u $T/a $T/o || { echo "FAIL: behaviour differs"; exit 1; }
 [ $st = 0 ] || exit 1
 echo "diff.m: identical ($(wc -l < $T/o | tr -d ' ') lines)"; cat $T/o
 # Foundation and Swift programs: Apple's frameworks on top of each libobjc
 clang -arch x86_64 -fobjc-arc -fobjc-exceptions -w -framework Foundation -lobjc -o $T/foundation $R/test/foundation.m || exit 1
 clang -arch x86_64 -fno-objc-arc -fobjc-exceptions -w -framework Foundation -lobjc -o $T/spi $R/test/spi.m || exit 1
+clang -arch x86_64 -fno-objc-arc -fobjc-exceptions -w -lobjc -o $T/spi-core $R/test/spi-core.m || exit 1
 swiftc -target x86_64-apple-macosx14.0 -o $T/swift $R/test/swift.swift || exit 1
-for p in foundation spi swift; do
+for p in foundation spi spi-core swift; do
 	$T/$p > $T/apple.txt 2>/dev/null; a=$?
 	DYLD_LIBRARY_PATH=$ROOT/usr/lib $T/$p > $T/ours.txt 2>$T/err.txt; b=$?
 	grep -q "^loaded $ROOT/usr/lib/libobjc.A.dylib" $T/ours.txt || { echo "FAIL: $p did not load our library"; cat $T/ours.txt $T/err.txt; exit 1; }
-	sed 1d $T/apple.txt > $T/a; sed 1d $T/ours.txt > $T/o
+	sed 1d $T/apple.txt > $T/a; sed 1d $T/ours.txt > $T/o; [ $p = spi-core ] && cp $T/a $T/spi-core.ref
 	diff -u $T/a $T/o && [ $a = $b ] && [ $a = 0 ] || { echo "FAIL: $p: status apple $a ours $b"; tail -5 $T/err.txt; exit 1; }
 	echo "$p: identical ($(wc -l < $T/o | tr -d ' ') lines)"
 done
-[ -n "$LOGDIR" ] && cp $T/diff $LOGDIR/diff.x86_64 && cp $T/foundation $LOGDIR/foundation.x86_64
+[ -n "$LOGDIR" ] && cp $T/diff $LOGDIR/diff.x86_64 && cp $T/foundation $LOGDIR/foundation.x86_64 && cp $T/spi-core $LOGDIR/spi-core.x86_64 && cp $T/spi-core.ref $T/diff.ref $LOGDIR/
 [ "$2" = suite ] || exit 0
 
 # Apple's objc4 test suite (upstream/objc4/test, APSL-2.0), once with the system's libobjc and once with ours (test.pl ROOT=).
