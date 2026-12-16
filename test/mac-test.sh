@@ -16,8 +16,9 @@ diff -u $T/a $T/o || { echo "FAIL: behaviour differs"; exit 1; }
 echo "diff.m: identical ($(wc -l < $T/o | tr -d ' ') lines)"; cat $T/o
 # Foundation and Swift programs: Apple's frameworks on top of each libobjc
 clang -arch x86_64 -fobjc-arc -fobjc-exceptions -w -framework Foundation -lobjc -o $T/foundation $R/test/foundation.m || exit 1
+clang -arch x86_64 -fno-objc-arc -fobjc-exceptions -w -framework Foundation -lobjc -o $T/spi $R/test/spi.m || exit 1
 swiftc -target x86_64-apple-macosx14.0 -o $T/swift $R/test/swift.swift || exit 1
-for p in foundation swift; do
+for p in foundation spi swift; do
 	$T/$p > $T/apple.txt 2>/dev/null; a=$?
 	DYLD_LIBRARY_PATH=$ROOT/usr/lib $T/$p > $T/ours.txt 2>$T/err.txt; b=$?
 	grep -q "^loaded $ROOT/usr/lib/libobjc.A.dylib" $T/ours.txt || { echo "FAIL: $p did not load our library"; cat $T/ours.txt $T/err.txt; exit 1; }
