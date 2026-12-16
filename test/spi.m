@@ -5,6 +5,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <objc/NSObject.h>
+#import <objc/objc-exception.h>
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 #include <pthread.h>
