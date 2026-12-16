@@ -57,5 +57,11 @@ done
 exe=$(find $T/b-ours -type f -name msgSend.exe -not -path "*.dSYM*" | head -1)
 [ -n "$exe" ] && (cd $(dirname $exe) && DYLD_PRINT_LIBRARIES=1 DYLD_LIBRARY_PATH=$ROOT/usr/lib ./msgSend.exe 2>&1 | grep -q "$ROOT/usr/lib/libobjc.A.dylib") || { echo "FAIL: the suite did not load our library ($exe)"; exit 1; }
 worse=$(LC_ALL=C comm -13 $T/fail-apple $T/fail-ours)
+# leaks(1) sometimes cannot attach to the test process on a loaded runner ("_dyld_process_info_create() failed"); that says nothing about libobjc
+for n in $(echo "$worse" | awk '{print $2}' | sort -u); do
+	if grep -A40 "FAIL: /// test '$n'" $T/suite-ours.log | grep -q "leaks\[[0-9]*\]: \[fatal\] Process exists but _dyld_process_info_create() failed"; then
+		echo "note: $n: leaks(1) could not attach to the process (runner), not counted"; worse=$(echo "$worse" | grep -v " $n\$")
+	fi
+done
 [ -z "$worse" ] || { echo "FAIL: fails with our libobjc but not with Apple's:"; echo "$worse"; for n in $(echo "$worse" | awk '{print $2}' | sort -u | head -15); do grep -m1 -A25 "FAIL: /// test '$n'" $T/suite-ours.log | head -30; done; exit 1; }
 echo "suite: no test fails with our library that passes with Apple's"
